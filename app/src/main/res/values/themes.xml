@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base theme: no ActionBar, Compose draws everything. Status bar uses the
+         teal brand at launch to match the gradient hero. -->
+    <style name="Theme.SharechatDownloader" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#06B39B</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -1,0 +1,84 @@
+<resources>
+    <string name="app_name">शेयरचैट डाउनलोडर</string>
+
+    <!-- Hero -->
+    <string name="hero_headline">बस एक टैप में\nकोई भी पोस्ट सेव करें।</string>
+    <string name="hero_subtitle">शेयरचैट लिंक पेस्ट करें — हम बिना वॉटरमार्क, असली क्वालिटी में लाते हैं।</string>
+    <string name="help">मदद</string>
+
+    <!-- Link input -->
+    <string name="link_hint">शेयरचैट लिंक यहाँ पेस्ट करें</string>
+    <string name="action_paste">पेस्ट करें</string>
+    <string name="error_not_link">यह शेयरचैट लिंक नहीं लग रहा।</string>
+
+    <!-- Type chips -->
+    <string name="chip_images">इमेज</string>
+    <string name="chip_videos">वीडियो</string>
+
+    <!-- How it works -->
+    <string name="how_title">यह कैसे काम करता है</string>
+    <string name="how_1_title">लिंक कॉपी करें</string>
+    <string name="how_1_body">किसी भी शेयरचैट पोस्ट पर शेयर → कॉपी लिंक दबाएँ।</string>
+    <string name="how_2_title">यहाँ पेस्ट करें</string>
+    <string name="how_2_body">हम मीडिया अपने आप पहचान लेते हैं।</string>
+    <string name="how_3_title">डाउनलोड दबाएँ</string>
+    <string name="how_3_body">आपकी गैलरी में असली क्वालिटी में सेव।</string>
+
+    <!-- Download flow -->
+    <string name="sec_reading">पोस्ट पढ़ी जा रही है…</string>
+    <string name="detecting">मीडिया पहचानी जा रही है…</string>
+    <string name="sec_ready">डाउनलोड के लिए तैयार</string>
+    <string name="sec_downloading">डाउनलोड हो रहा है…</string>
+    <string name="saving_to_gallery">गैलरी में सेव हो रहा है</string>
+    <string name="fetching_quality">असली क्वालिटी लाई जा रही है</string>
+    <string name="sec_saved">गैलरी में सेव हो गया</string>
+    <string name="download_complete">डाउनलोड पूरा हुआ</string>
+    <string name="saved_suffix">%1$s गैलरी में सेव हुआ</string>
+    <string name="saved_generic">गैलरी में सेव हुआ</string>
+
+    <string name="action_detect">मीडिया खोजें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_download">डाउनलोड</string>
+    <string name="action_new">नया</string>
+
+    <!-- Media types -->
+    <string name="media_video">वीडियो</string>
+    <string name="media_image">इमेज</string>
+    <string name="media_audio">ऑडियो</string>
+    <string name="media_title_fmt">शेयरचैट %1$s</string>
+
+    <!-- Library -->
+    <string name="library_title">लाइब्रेरी</string>
+    <string name="library_count">%1$d आइटम</string>
+    <string name="empty_title">यहाँ अभी कुछ नहीं है</string>
+    <string name="empty_body">अपनी पहली इमेज या वीडियो सेव करने के लिए शेयरचैट लिंक पेस्ट करें।</string>
+
+    <!-- Settings -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="set_autopaste_title">लिंक अपने आप पेस्ट करें</string>
+    <string name="set_autopaste_sub">ऐप खुलते ही कॉपी किया लिंक पहचानें</string>
+    <string name="set_dark_title">डार्क थीम</string>
+    <string name="set_dark_sub">आँखों को सुकून देने वाला गहरा रंग</string>
+    <string name="set_language_title">भाषा</string>
+    <string name="set_language_sub">अपनी भाषा चुनें</string>
+    <string name="lang_english">English</string>
+    <string name="lang_hindi">हिंदी</string>
+    <string name="set_savelocation_title">सेव करने की जगह</string>
+    <string name="set_savelocation_sub">गैलरी › Sharechat Downloads</string>
+    <string name="set_clean_banner">डाउनलोड बिना वॉटरमार्क के, साफ़ सेव होते हैं।</string>
+    <string name="app_version">शेयरचैट डाउनलोडर · v1.0.0</string>
+    <string name="toast_saved_path">Movies / Pictures › Sharechat Downloads में सेव</string>
+    <string name="open_with">इसमें खोलें</string>
+
+    <!-- Bottom nav -->
+    <string name="nav_download">डाउनलोड</string>
+    <string name="nav_library">लाइब्रेरी</string>
+    <string name="nav_settings">सेटिंग्स</string>
+
+    <!-- Errors -->
+    <string name="err_private">इस पोस्ट में कोई मीडिया नहीं मिला। शायद यह प्राइवेट है।</string>
+    <string name="err_not_found">यह पोस्ट नहीं मिली। लिंक जाँचें।</string>
+    <string name="err_offline">इंटरनेट कनेक्शन नहीं है।</string>
+    <string name="err_timeout">कनेक्शन टाइम आउट हो गया। फिर कोशिश करें।</string>
+    <string name="err_generic">कुछ गड़बड़ हुई। फिर कोशिश करें।</string>
+</resources>

@@ -1,0 +1,19 @@
+# Build outputs
+/build/
+/app/build/
+/.gradle/
+
+# Local config & secrets — never commit these
+local.properties
+keystore.properties
+*.keystore
+*.jks
+
+# IDE
+/.idea/
+*.iml
+.DS_Store
+
+# Screenshots / scratch
+screenshot-*.png
+*.tmp

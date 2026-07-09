@@ -1,0 +1,84 @@
+<resources>
+    <string name="app_name">Sharechat Downloader</string>
+
+    <!-- Hero -->
+    <string name="hero_headline">Save any post\nin a tap.</string>
+    <string name="hero_subtitle">Paste a ShareChat link — we fetch the original quality, no watermark.</string>
+    <string name="help">Help</string>
+
+    <!-- Link input -->
+    <string name="link_hint">Paste a ShareChat link</string>
+    <string name="action_paste">Paste</string>
+    <string name="error_not_link">That doesn\'t look like a ShareChat link.</string>
+
+    <!-- Type chips -->
+    <string name="chip_images">Images</string>
+    <string name="chip_videos">Videos</string>
+
+    <!-- How it works -->
+    <string name="how_title">How it works</string>
+    <string name="how_1_title">Copy the link</string>
+    <string name="how_1_body">Tap Share → Copy link on any ShareChat post.</string>
+    <string name="how_2_title">Paste it here</string>
+    <string name="how_2_body">We detect the media automatically.</string>
+    <string name="how_3_title">Tap download</string>
+    <string name="how_3_body">Saved to your Gallery in original quality.</string>
+
+    <!-- Download flow -->
+    <string name="sec_reading">Reading the post…</string>
+    <string name="detecting">Detecting media…</string>
+    <string name="sec_ready">Ready to download</string>
+    <string name="sec_downloading">Downloading…</string>
+    <string name="saving_to_gallery">Saving to Gallery</string>
+    <string name="fetching_quality">Fetching original quality</string>
+    <string name="sec_saved">Saved to Gallery</string>
+    <string name="download_complete">Download complete</string>
+    <string name="saved_suffix">%1$s saved to Gallery</string>
+    <string name="saved_generic">Saved to Gallery</string>
+
+    <string name="action_detect">Detect media</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_download">Download</string>
+    <string name="action_new">New</string>
+
+    <!-- Media types -->
+    <string name="media_video">Video</string>
+    <string name="media_image">Image</string>
+    <string name="media_audio">Audio</string>
+    <string name="media_title_fmt">ShareChat %1$s</string>
+
+    <!-- Library -->
+    <string name="library_title">Library</string>
+    <string name="library_count">%1$d items</string>
+    <string name="empty_title">Nothing here yet</string>
+    <string name="empty_body">Paste a ShareChat link to save your first image or video.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="set_autopaste_title">Auto-paste link</string>
+    <string name="set_autopaste_sub">Detect a copied link on open</string>
+    <string name="set_dark_title">Dark theme</string>
+    <string name="set_dark_sub">Soothing deep teal-slate</string>
+    <string name="set_language_title">Language</string>
+    <string name="set_language_sub">Choose your language</string>
+    <string name="lang_english">English</string>
+    <string name="lang_hindi">हिंदी</string>
+    <string name="set_savelocation_title">Save location</string>
+    <string name="set_savelocation_sub">Gallery › Sharechat Downloads</string>
+    <string name="set_clean_banner">Downloads are saved clean — no watermark added.</string>
+    <string name="app_version">Sharechat Downloader · v1.0.0</string>
+    <string name="toast_saved_path">Saved to Movies / Pictures › Sharechat Downloads</string>
+    <string name="open_with">Open with</string>
+
+    <!-- Bottom nav -->
+    <string name="nav_download">Download</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Errors -->
+    <string name="err_private">We couldn\'t find media in that post. It may be private.</string>
+    <string name="err_not_found">That post couldn\'t be found. Check the link.</string>
+    <string name="err_offline">No internet connection.</string>
+    <string name="err_timeout">The connection timed out. Try again.</string>
+    <string name="err_generic">Something went wrong. Try again.</string>
+</resources>
