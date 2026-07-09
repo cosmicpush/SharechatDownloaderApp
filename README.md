@@ -45,4 +45,4 @@ ShareChat renders Open Graph (`og:video` / `og:image`) and JSON-LD tags into eve
 
 ## Disclaimer
 
-For downloading content you have the right to save. Respect [ShareChat's Terms of Service](https://sharechat.com/terms) and the original creators' rights. Not affiliated with ShareChat.
+For downloading content you have the right to save. Respect [ShareChat's Terms of Service](https://help.sharechat.com/policies/terms/) and the original creators' rights. Not affiliated with ShareChat.
