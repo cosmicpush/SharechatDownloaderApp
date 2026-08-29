@@ -2,6 +2,7 @@
 /build/
 /app/build/
 /.gradle/
+/dist/
 
 # Local config & secrets — never commit these
 local.properties

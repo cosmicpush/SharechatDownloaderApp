@@ -7,7 +7,7 @@ A small, friendly Android app that saves images and videos from **public ShareCh
 ## Features
 
 - **Paste & auto-detect** — paste a ShareChat post link (or let auto-paste grab it from your clipboard when you open the app) and the media is detected automatically.
-- **Clean downloads** — pulls ShareChat's `/compressed/` (non-watermarked) variant via Open Graph tags, not the `/attributed/` (watermarked) copy.
+- **Clean downloads** — pulls ShareChat's `compressed` (non-watermarked, full-size) variant, not the `attributed` copy that has the ShareChat branding bars burned in.
 - **Library** — a gallery of everything you've saved, backed by MediaStore so it always reflects what's on disk. Tap any item to open it.
 - **English & हिंदी** — full in-app localization with a live language switch.
 - **Light & dark themes.**
@@ -41,7 +41,14 @@ keyPassword=YOUR_KEY_PASSWORD
 
 ## How it works
 
-ShareChat renders Open Graph (`og:video` / `og:image`) and JSON-LD tags into every public post page. The app fetches the page, extracts the direct CDN media URL (preferring the clean video variant, skipping the branding watermark image), and streams it into the gallery via `MediaStore`.
+A ShareChat post page is a SvelteKit app that hydrates from a JS payload embedded in a `<script>` tag. That payload carries the full post object — including the clean, full-size CDN URLs — keyed by the post hash. The app locates the object for *that* post and reads `compressedVideoUrl` / `compressedImageUrl` off it, then streams the file into the gallery via `MediaStore`.
+
+Two details matter, and both broke the older "just read the Open Graph tags" approach:
+
+- **sharechat.com 301-redirects mobile User-Agents** to an `intent://` deep link that opens the native app, so the page never loads. The app therefore sends a *desktop* User-Agent, and follows redirects itself so it can unwrap an `intent://` target and keep the final URL (the post id lives in the path, and share links redirect).
+- **`og:image` now points at a pre-scaled preview** (`?w=360`), not the original — good enough for the thumbnail, not for the download.
+
+Open Graph and JSON-LD are still used as a fallback if the payload shape ever changes (`og:video` remains correct for video posts, and the `w=` cap is stripped from `og:image`).
 
 ## Disclaimer
 

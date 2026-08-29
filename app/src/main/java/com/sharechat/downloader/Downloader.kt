@@ -29,15 +29,24 @@ import java.util.Locale
 /* ============================================================================
  * ShareChat media extraction + download.
  *
- * Ported from the validated Python tool: ShareChat renders Open Graph and
- * JSON-LD tags into every public post page. We fetch the page, pull the direct
- * CDN media URL (preferring og:video, skipping the generic branding image), and
- * stream it into the device Gallery via MediaStore.
+ * A post page is a SvelteKit app that hydrates from a JS payload embedded in a
+ * <script> tag. That payload carries the full post object — including the clean,
+ * full-size CDN URLs — so we locate the object for *this* post (keyed by its
+ * post hash) and read the media fields off it, falling back to the Open Graph /
+ * JSON-LD tags if the payload shape ever changes.
+ *
+ * Two things make the naive "just read og:image" approach fail today:
+ *   - sharechat.com 301-redirects mobile User-Agents to an `intent://` deep link
+ *     that opens the native app, so the page never loads. [UA] must therefore
+ *     stay a *desktop* browser string.
+ *   - og:image now points at a pre-scaled preview (`?w=360`), not the original,
+ *     so it is only good enough for a thumbnail.
  * ========================================================================== */
 
+/** Desktop UA on purpose — a mobile UA gets redirected to an `intent://` app link. */
 private const val UA =
-    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
-        "Chrome/120.0 Mobile Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/126.0.0.0 Safari/537.36"
 
 enum class MediaType { VIDEO, IMAGE, AUDIO }
 
@@ -61,12 +70,19 @@ data class SavedItem(
 
 enum class Phase { EMPTY, DETECTING, DETECTED, DOWNLOADING, DONE, ERROR }
 
+/** A fetched page plus the URL it actually came from (after redirects). */
+private data class PageFetch(val body: String, val finalUrl: String)
+
 /** Error categories — mapped to a localized message in the UI layer. */
 enum class DlError { PRIVATE, NOT_FOUND, OFFLINE, TIMEOUT, GENERIC, NOT_A_LINK }
 
-/** Regexes mirror sharechat_dl.py exactly. */
 object ShareChat {
     private val BRANDING = Regex("/tools/[^/]*_sc\\.webp", RegexOption.IGNORE_CASE)
+
+    /** Payload media fields, best (clean + full size) variant first. */
+    private val VIDEO_KEYS = listOf("compressedVideoUrl", "attributedVideoUrl")
+    private val IMAGE_KEYS =
+        listOf("compressedImageUrl", "webpCompressedImageUrl", "attributedImageUrl")
 
     fun looksLikeLink(url: String): Boolean =
         url.contains("sharechat.com", ignoreCase = true) ||
@@ -95,6 +111,94 @@ object ShareChat {
         return cleaned.ifBlank { "sharechat_media" }
     }
 
+    /**
+     * Resolve a redirect `Location` into something worth fetching, or null if it
+     * is a dead end. Mobile clients get an `intent://` URL that wraps the real
+     * post path — unwrap it rather than giving up. App-store and app-scheme
+     * targets can't be followed at all.
+     */
+    fun resolveRedirect(base: String, location: String): String? {
+        val loc = location.trim()
+        if (loc.startsWith("intent://", ignoreCase = true)) {
+            val path = loc.removePrefix("intent://").substringBefore('#')
+            return if (path.isNotBlank()) "https://$path" else null
+        }
+        if (loc.startsWith("market://", ignoreCase = true) ||
+            loc.startsWith("sharechat://", ignoreCase = true)
+        ) return null
+        return runCatching { URL(URL(base), loc).toString() }.getOrNull()
+    }
+
+    // ---- embedded hydration payload ---------------------------------------
+
+    /** Bounds of the <script> body containing [idx], so brace scanning sees only JS. */
+    private fun scriptBounds(html: String, idx: Int): Pair<Int, Int>? {
+        val open = html.lastIndexOf("<script", idx, ignoreCase = true)
+        if (open < 0) return null
+        val bodyStart = html.indexOf('>', open)
+        if (bodyStart < 0 || bodyStart > idx) return null
+        val end = html.indexOf("</script>", idx, ignoreCase = true)
+        if (end < 0) return null
+        return (bodyStart + 1) to end
+    }
+
+    /**
+     * Innermost `{…}` in `s[from, to)` that contains [idx].
+     * String-aware: post captions legitimately contain braces (`{[{173229}]}`),
+     * so quoted spans are skipped. The innermost object closes first, so the
+     * first `}` that pops a start position spanning [idx] is the one we want.
+     */
+    private fun enclosingObject(s: String, from: Int, to: Int, idx: Int): String? {
+        val stack = ArrayDeque<Int>()
+        var i = from
+        while (i < to) {
+            when (val c = s[i]) {
+                '"', '\'' -> {
+                    i++
+                    while (i < to) {
+                        if (s[i] == '\\') { i += 2; continue }
+                        if (s[i] == c) break
+                        i++
+                    }
+                }
+                '{' -> stack.addLast(i)
+                '}' -> {
+                    val startIdx = stack.removeLastOrNull()
+                    if (startIdx != null && startIdx <= idx && idx <= i) {
+                        return s.substring(startIdx, i + 1)
+                    }
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    /** Read `key:"…"` out of a JS object literal (keys are unquoted in the payload). */
+    private fun jsString(obj: String, key: String): String? {
+        val re = Regex("[{,\\[]\\s*" + Regex.escape(key) + "\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+        return re.find(obj)?.groupValues?.get(1)
+            ?.replace("\\/", "/")
+            ?.replace("\\\"", "\"")
+    }
+
+    /** Media for [postId] straight from the hydration payload, or null. */
+    private fun fromPayload(html: String, postId: String): Pair<String, MediaType>? {
+        val anchor = html.indexOf("ph:\"$postId\"")
+        if (anchor < 0) return null
+        val (from, to) = scriptBounds(html, anchor) ?: return null
+        val obj = enclosingObject(html, from, to, anchor) ?: return null
+        for (k in VIDEO_KEYS) {
+            jsString(obj, k)?.let { if (it.startsWith("http")) return it to MediaType.VIDEO }
+        }
+        for (k in IMAGE_KEYS) {
+            jsString(obj, k)?.let { if (it.startsWith("http")) return it to MediaType.IMAGE }
+        }
+        return null
+    }
+
+    // ---- Open Graph / JSON-LD fallback ------------------------------------
+
     private fun metaAll(prop: String, html: String): List<String> {
         val out = LinkedHashSet<String>()
         val pats = listOf(
@@ -107,14 +211,20 @@ object ShareChat {
 
     private fun meta(prop: String, html: String): String? = metaAll(prop, html).firstOrNull()
 
-    /** First og:image that isn't the branding watermark (see Python _best_image). */
+    /** First og:image that isn't the branding watermark. */
     private fun bestImage(html: String): String? {
         val imgs = metaAll("og:image", html)
         return imgs.firstOrNull { !BRANDING.containsMatchIn(it) } ?: imgs.firstOrNull()
     }
 
-    /** Poster/thumbnail image for the post (the video's poster frame, or the image itself). */
+    /** Poster/thumbnail for the post — small by design, it only feeds the preview. */
     fun poster(html: String): String? = bestImage(html)
+
+    /** Drop the CDN's `w=<px>` cap so we get the original instead of a preview. */
+    private fun fullSize(url: String): String =
+        url.replace(Regex("([?&])w=\\d+(&|$)")) { m ->
+            if (m.groupValues[2] == "&") m.groupValues[1] else ""
+        }
 
     private fun fromJsonLd(html: String): String? {
         val block = Regex(
@@ -129,8 +239,7 @@ object ShareChat {
         return null
     }
 
-    /** Returns media URL + type, or null if the post exposes no public media. */
-    fun extract(html: String): Pair<String, MediaType>? {
+    private fun fromOpenGraph(html: String): Pair<String, MediaType>? {
         for (prop in listOf("og:video:secure_url", "og:video:url", "og:video")) {
             meta(prop, html)?.let { return it to MediaType.VIDEO }
         }
@@ -138,12 +247,19 @@ object ShareChat {
         fromJsonLd(html)?.let {
             if (Regex("\\.(mp4|webm|mp3|m4a)").containsMatchIn(it)) {
                 val t = if (it.contains(".mp3") || it.contains(".m4a")) MediaType.AUDIO else MediaType.VIDEO
-                return it to t
+                return fullSize(it) to t
             }
         }
-        bestImage(html)?.let { return it to MediaType.IMAGE }
+        bestImage(html)?.let { return fullSize(it) to MediaType.IMAGE }
         return null
     }
+
+    /**
+     * Media URL + type for the post, or null if it exposes none publicly.
+     * Prefers the hydration payload (clean, full size); falls back to the tags.
+     */
+    fun extract(html: String, postId: String? = null): Pair<String, MediaType>? =
+        postId?.let { fromPayload(html, it) } ?: fromOpenGraph(html)
 
     private fun unescape(s: String): String = s
         .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
@@ -321,14 +437,16 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val html = httpGet(url)
-                    val (mediaUrl, type) = ShareChat.extract(html)
+                    val page = httpGet(url)
+                    // Post id comes from the *final* URL: share links redirect.
+                    val postId = ShareChat.postId(page.finalUrl)
+                    val (mediaUrl, type) = ShareChat.extract(page.body, postId)
                         ?: error("No media found in this post.")
                     val size = probeSize(mediaUrl)
-                    // Real poster thumbnail: the image itself, or the video's poster frame.
-                    val thumbUrl = if (type == MediaType.IMAGE) mediaUrl else ShareChat.poster(html)
-                    val thumb = thumbUrl?.let { downloadBitmap(it) }
-                    DetectedMedia(mediaUrl, type, size, ShareChat.postId(url), thumb)
+                    // og:image is the poster frame for video and a preview for image posts.
+                    val thumbUrl = ShareChat.poster(page.body) ?: mediaUrl
+                    val thumb = downloadBitmap(thumbUrl)
+                    DetectedMedia(mediaUrl, type, size, postId, thumb)
                 }
             }
             result.onSuccess {
@@ -364,15 +482,37 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- networking --------------------------------------------------------
 
-    private fun httpGet(link: String): String {
-        val conn = (URL(link).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", UA)
-            connectTimeout = 20000
-            readTimeout = 30000
-            instanceFollowRedirects = true
+    /**
+     * Fetch a post page, following redirects ourselves so we can (a) keep the
+     * final URL — share links redirect, and the post id lives in the path — and
+     * (b) unwrap the `intent://` app link ShareChat serves to some clients.
+     */
+    private fun httpGet(link: String, maxHops: Int = 6): PageFetch {
+        var current = link
+        repeat(maxHops) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", UA)
+                setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+                setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+                connectTimeout = 20000
+                readTimeout = 30000
+                instanceFollowRedirects = false
+            }
+            if (conn.responseCode in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                val next = location?.let { ShareChat.resolveRedirect(current, it) }
+                    ?: error("No media found in this post.")
+                if (next == current) error("Redirect loop.")
+                current = next
+            } else {
+                conn.inputStream.use {
+                    return PageFetch(it.readBytes().toString(Charsets.UTF_8), current)
+                }
+            }
         }
-        conn.inputStream.use { return it.readBytes().toString(Charsets.UTF_8) }
+        error("Too many redirects.")
     }
 
     private fun downloadBitmap(imgUrl: String): ImageBitmap? = runCatching {
@@ -415,15 +555,15 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
         val (collection, relPath, mime) = when (media.type) {
             MediaType.VIDEO -> Triple(
                 MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                Environment.DIRECTORY_MOVIES + "/Sharechat Downloads", "video/mp4",
+                Environment.DIRECTORY_MOVIES + "/Sharechat Downloads", mimeFor(ext, "video/mp4"),
             )
             MediaType.AUDIO -> Triple(
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                Environment.DIRECTORY_MUSIC + "/Sharechat Downloads", "audio/mpeg",
+                Environment.DIRECTORY_MUSIC + "/Sharechat Downloads", mimeFor(ext, "audio/mpeg"),
             )
             MediaType.IMAGE -> Triple(
                 MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                Environment.DIRECTORY_PICTURES + "/Sharechat Downloads", "image/jpeg",
+                Environment.DIRECTORY_PICTURES + "/Sharechat Downloads", mimeFor(ext, "image/jpeg"),
             )
         }
 
@@ -473,6 +613,19 @@ class DownloadViewModel(app: Application) : AndroidViewModel(app) {
         return when (media.type) {
             MediaType.VIDEO -> ".mp4"; MediaType.AUDIO -> ".mp3"; MediaType.IMAGE -> ".jpg"
         }
+    }
+
+    /** MediaStore needs a MIME that matches the bytes we actually wrote. */
+    private fun mimeFor(ext: String, fallback: String): String = when (ext.lowercase()) {
+        ".jpg", ".jpeg" -> "image/jpeg"
+        ".png" -> "image/png"
+        ".webp" -> "image/webp"
+        ".gif" -> "image/gif"
+        ".mp4" -> "video/mp4"
+        ".webm" -> "video/webm"
+        ".mp3" -> "audio/mpeg"
+        ".m4a" -> "audio/mp4"
+        else -> fallback
     }
 
     private fun titleFor(postId: String): String =
